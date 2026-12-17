@@ -19,6 +19,14 @@ st.set_page_config(page_title="PyGame Code Generator", layout="wide")
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"  # free-tier reasoning model on Groq
 
+# A PyGame window can only open where there is a screen: Windows/macOS desktops,
+# or Linux with a display. On Streamlit Community Cloud (headless Linux) it can't.
+IS_STREAMLIT_CLOUD = Path(__file__).resolve().as_posix().startswith("/mount/src")
+CAN_RUN_LOCALLY = (
+    not IS_STREAMLIT_CLOUD
+    and (sys.platform in ("win32", "darwin") or bool(os.getenv("DISPLAY")))
+)
+
 OUTPUT_DIR = Path(__file__).parent / "generated"
 SCRIPT_PATH = OUTPUT_DIR / "generated_pygame.py"
 LOG_PATH = OUTPUT_DIR / "run_log.txt"
@@ -62,8 +70,13 @@ query = st.text_area(
 
 col1, col2, col3 = st.columns(3)
 generate_code_btn = col1.button("Generate Code")
-run_vis_btn = col2.button("Run Visualization")
-stop_btn = col3.button("Stop Visualization")
+run_vis_btn = col2.button("Run Visualization", disabled=not CAN_RUN_LOCALLY)
+stop_btn = col3.button("Stop Visualization", disabled=not CAN_RUN_LOCALLY)
+
+if not CAN_RUN_LOCALLY:
+    st.info("This server has no display, so the PyGame window can't open here. "
+            "Generate the code, download it, and run it on your own computer with "
+            "`python generated_pygame.py` (needs `pip install pygame-ce`).")
 
 
 def extract_python_code(text: str) -> str:
@@ -136,7 +149,16 @@ if generate_code_btn and query:
         with st.expander("Generated PyGame Code", expanded=True):
             st.code(extracted_code, language="python")
 
-        st.success("Code generated successfully! Click 'Run Visualization' to run it.")
+        st.download_button(
+            "Download generated_pygame.py",
+            data=extracted_code,
+            file_name="generated_pygame.py",
+            mime="text/x-python",
+        )
+
+        st.success("Code generated successfully! Click 'Run Visualization' to run it."
+                   if CAN_RUN_LOCALLY else
+                   "Code generated successfully! Download it and run it on your computer.")
 
     except Exception as e:
         st.error(f"An error occurred: {str(e)}")
